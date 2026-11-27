@@ -1,0 +1,102 @@
+[
+  {
+    "key": "never-stop-tee",
+    "name": "تیشرت اورسایز خرگوش Never Stop",
+    "description": "تیشرت اورسایز قرمز با چاپ خرگوش و بند تزئینی.",
+    "category": "women",
+    "featured": true,
+    "colors": ["قرمز"],
+    "sizes": ["فری‌سایز"],
+    "media": ["never-stop-tee.mp4", "never-stop-tee.jpg"]
+  },
+  {
+    "key": "good-luck-babe-tee",
+    "name": "تیشرت اورسایز Good Luck Babe",
+    "description": "تیشرت اورسایز با چاپ گیلاس و پاپیون، در رنگ‌های متنوع.",
+    "category": "women",
+    "featured": true,
+    "colors": ["سرمه‌ای", "زرشکی", "صورتی", "قهوه‌ای", "کرم", "آبی آسمانی", "سرخابی", "مشکی"],
+    "sizes": ["فری‌سایز"],
+    "media": ["good-luck-babe-tee.jpg"]
+  },
+  {
+    "key": "striped-linen-set",
+    "name": "ست شومیز راه‌راه و شلوار",
+    "description": "شومیز راه‌راه با بند منگوله‌دار، شلوار کمرکش و شال.",
+    "category": "women",
+    "featured": true,
+    "colors": [],
+    "sizes": ["فری‌سایز"],
+    "media": ["striped-linen-set.jpg"]
+  },
+  {
+    "key": "printed-tunic-set",
+    "name": "ست شومیز طرح‌دار و شلوار زیتونی",
+    "description": "شومیز سفید طرح‌دار با شلوار گشاد زیتونی.",
+    "category": "women",
+    "featured": false,
+    "colors": [],
+    "sizes": ["فری‌سایز"],
+    "media": ["printed-tunic-set.jpg"]
+  },
+  {
+    "key": "daisy-crop-tee",
+    "name": "کراپ قرمز گل مینا",
+    "description": "تیشرت کراپ قرمز با گل‌های مینای برجسته.",
+    "category": "women",
+    "featured": false,
+    "colors": ["قرمز"],
+    "sizes": ["فری‌سایز"],
+    "media": ["daisy-crop-tee.jpg"]
+  },
+  {
+    "key": "what-it-is-set",
+    "name": "ست تیشرت و شلوار موکا",
+    "description": "ست راحتی تیشرت اورسایز و شلوار گشاد کمرکش.",
+    "category": "sleepwear",
+    "featured": false,
+    "colors": [],
+    "sizes": ["فری‌سایز"],
+    "media": ["what-it-is-set.jpg"]
+  },
+  {
+    "key": "butterfly-set",
+    "name": "ست راحتی طرح پروانه",
+    "description": "ست تیشرت و شلوار راحتی با طرح پروانه.",
+    "category": "sleepwear",
+    "featured": false,
+    "colors": [],
+    "sizes": ["فری‌سایز"],
+    "media": ["butterfly-set.jpg"]
+  },
+  {
+    "key": "duck-pajama-set",
+    "name": "ست سه‌تکه راحتی طرح اردک",
+    "description": "تیشرت، شلوار و شلوارک راحتی با طرح اردک.",
+    "category": "sleepwear",
+    "featured": false,
+    "colors": [],
+    "sizes": ["فری‌سایز"],
+    "media": ["duck-pajama-set.jpg"]
+  },
+  {
+    "key": "printed-pajama-fabrics",
+    "name": "شلوار راحتی طرح‌دار",
+    "description": "شلوار راحتی در پنج طرح.",
+    "category": "sleepwear",
+    "featured": false,
+    "colors": ["طرح پنجه", "طرح پرتقال", "طرح خرگوش", "طرح قلب", "طرح کارتونی آبی"],
+    "sizes": ["فری‌سایز"],
+    "media": ["printed-pajama-fabrics.jpg"]
+  },
+  {
+    "key": "satin-scrunchies",
+    "name": "کش موی ساتن",
+    "description": "کش موی ساتن در هفت رنگ.",
+    "category": "accessories",
+    "featured": false,
+    "colors": ["یاسی", "مشکی", "بادمجانی", "سرمه‌ای", "آبی", "قهوه‌ای", "کرم"],
+    "sizes": [],
+    "media": ["satin-scrunchies.jpg"]
+  }
+]

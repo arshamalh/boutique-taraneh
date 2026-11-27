@@ -1,0 +1,6 @@
+/data/
+/backups/
+/boutique
+.env
+deploy.mk
+.DS_Store

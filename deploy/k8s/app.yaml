@@ -1,0 +1,155 @@
+# Boutique Taraneh on the boteland k3s cluster. Namespace, the deployer
+# account, the `boutique-taraneh-db` Secret (shared Postgres in btl-core) and
+# `zot-pull` come from `make provision` (boteland-deploy skill). CI applies
+# this file with __IMAGE_TAG__ replaced by the commit sha.
+
+# Product photos and reels. local-path-retain keeps the files even if the
+# claim is deleted.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media
+  namespace: boutique-taraneh
+spec:
+  storageClassName: local-path-retain
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: boutique-taraneh
+spec:
+  selector:
+    app: app
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: boutique-taraneh
+spec:
+  replicas: 1
+  # One node, one local-path volume: let the old pod go before the new one
+  # mounts it. A deploy is a few seconds of downtime.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: zot-pull
+      # local-path volumes are created root-owned; hand them to the app user.
+      initContainers:
+        - name: chown-media
+          image: alpine:3.22
+          command: [sh, -c, "mkdir -p /data/media && chown -R 10001:10001 /data"]
+          volumeMounts:
+            - name: media
+              mountPath: /data
+      containers:
+        - name: app
+          image: registry.boteland.com/boutique-taraneh/app:__IMAGE_TAG__
+          envFrom:
+            # DATABASE_URL, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
+            - secretRef:
+                name: boutique-taraneh-db
+          env:
+            - name: SECURE_COOKIES
+              value: "true"
+            - name: MEDIA_DIR
+              value: /data/media
+            - name: MAX_UPLOAD_MB
+              value: "300"
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: media
+              mountPath: /data
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
+---
+# cert-manager issues the certificate; Traefik's websecure entrypoint already
+# allows 30-minute request bodies, enough for reel uploads on slow links.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  namespace: boutique-taraneh
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: taraneh.boteland.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port:
+                  number: 8080
+  tls:
+    - secretName: taraneh-boteland-tls
+      hosts:
+        - taraneh.boteland.com
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: boutique-taraneh
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: app-redirect
+  namespace: boutique-taraneh
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`taraneh.boteland.com`)
+      kind: Rule
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: app
+          port: 8080

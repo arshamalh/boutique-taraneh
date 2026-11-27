@@ -1,0 +1,84 @@
+# The shared Postgres has no backups, so the shop dumps its own database
+# nightly at 03:00 Tehran time onto a retained volume, keeping 30 dumps.
+# Run one now:  make db-backup-now
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: boutique-taraneh
+spec:
+  storageClassName: local-path-retain
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-backup-script
+  namespace: boutique-taraneh
+data:
+  backup.sh: |
+    set -eu
+    name="boutique-taraneh-$(date +%Y%m%d-%H%M%S).dump"
+    partial="/backups/.$name.partial"
+    trap 'rm -f "$partial"' EXIT
+    pg_dump -Fc -f "$partial"
+    # A truncated or corrupt archive fails here instead of replacing a good one.
+    pg_restore --list "$partial" > /dev/null
+    chmod 600 "$partial"
+    mv "$partial" "/backups/$name"
+    ls -1t /backups/boutique-taraneh-*.dump | tail -n +"$((BACKUP_KEEP + 1))" | xargs -r rm -f
+    echo "$(date '+%F %T %Z') backup ok: $name ($(du -h "/backups/$name" | cut -f1)), keeping newest $BACKUP_KEEP"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  namespace: boutique-taraneh
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Tehran
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          enableServiceLinks: false
+          restartPolicy: Never
+          containers:
+            - name: backup
+              # Same major version as the shared server, so pg_dump matches.
+              image: postgres:17-alpine
+              command: [sh, /scripts/backup.sh]
+              env:
+                - name: TZ
+                  value: Asia/Tehran
+                - name: BACKUP_KEEP
+                  value: "30"
+                - name: PGHOST
+                  valueFrom: { secretKeyRef: { name: boutique-taraneh-db, key: DB_HOST } }
+                - name: PGPORT
+                  valueFrom: { secretKeyRef: { name: boutique-taraneh-db, key: DB_PORT } }
+                - name: PGDATABASE
+                  valueFrom: { secretKeyRef: { name: boutique-taraneh-db, key: DB_NAME } }
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: boutique-taraneh-db, key: DB_USER } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: boutique-taraneh-db, key: DB_PASSWORD } }
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: script
+              configMap:
+                name: db-backup-script
+            - name: backups
+              persistentVolumeClaim:
+                claimName: backups
