@@ -6,8 +6,9 @@
 		alt = '',
 		autoplay = false,
 		eager = false,
-		poster = ''
-	}: { media?: Media; alt?: string; autoplay?: boolean; eager?: boolean; poster?: string } = $props();
+		poster = '',
+		controls = false
+	}: { media?: Media; alt?: string; autoplay?: boolean; eager?: boolean; poster?: string; controls?: boolean } = $props();
 </script>
 
 {#if !media}
@@ -20,7 +21,8 @@
 		loop
 		playsinline
 		autoplay={autoplay}
-		poster={poster || undefined}
+		{controls}
+		poster={media.poster_url || poster || undefined}
 		preload={autoplay ? 'auto' : 'metadata'}
 		aria-label={media.alt || alt}
 	></video>

@@ -6,3 +6,4 @@ data
 backups
 *.dump
 .env
+seed/media

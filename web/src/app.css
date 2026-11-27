@@ -1,31 +1,43 @@
-/* Boutique Taraneh — a quiet, editorial look (in the spirit of Polène):
-   the warm cream of the shop's photo backdrops, black type, generous space,
-   large imagery. Wheat gold is the theme colour (the wheat in every photo);
-   the wolf logo's bright yellow appears only in tiny accents. */
+/* Boutique Taraneh — cream paper, frosted glass, a little stitched leather,
+   wheat. Glass is the interface layer over photos and the drifting colour
+   blobs behind the page; leather is a garnish (announcement, cart, one story
+   band, shipping note); wheat is the ornament. The logo's yellow appears only
+   in tiny accents. */
 
+@import '@fontsource/vazirmatn/200.css';
 @import '@fontsource/vazirmatn/300.css';
 @import '@fontsource/vazirmatn/400.css';
 @import '@fontsource/vazirmatn/500.css';
-@import '@fontsource/noto-naskh-arabic/400.css';
-@import '@fontsource/noto-naskh-arabic/500.css';
+@import '@fontsource/vazirmatn/600.css';
+@import '@fontsource/cormorant-garamond/400-italic.css';
+@import '@fontsource/cormorant-garamond/500-italic.css';
 
 :root {
-	--paper: #f4ede1;
-	--paper-2: #e9dfcd;
-	--ink: #1b1814;
-	--ink-2: #625a4f;
+	--paper: #f3ebdd;
+	--paper-2: #e6d8bf;
+	--ink: #1a1612;
+	--ink-2: #5e554a;
 	--line: #dacdb7;
-	--wheat: #b98d4f; /* theme: the wheat sheaf in the product photos */
+	--wheat: #b98d4f; /* ornaments only, never text */
 	--wheat-soft: #e3cfa6;
-	--accent: #e8c53a; /* the wolf logo's yellow — tiny accents only */
+	--leather: #6e3b22;
+	--leather-ink: #f3e6d0;
+	--stitch: rgba(233, 201, 150, 0.6);
+	--accent: #e8c53a; /* the wolf logo's yellow: tiny accents only */
 	--danger: #9b2c20;
 	--ok: #3d6b45;
 
 	--font-body: 'Vazirmatn', system-ui, sans-serif;
-	--font-display: 'Noto Naskh Arabic', 'Vazirmatn', serif;
+	--font-display: 'Vazirmatn', system-ui, sans-serif;
+	--font-latin: 'Cormorant Garamond', Georgia, serif;
 
-	--gutter: clamp(16px, 3vw, 40px);
-	--header-h: 64px;
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--r-lg: 32px;
+	--r-md: 24px;
+	--r-sm: 18px;
+
+	--gutter: clamp(16px, 3vw, 24px);
+	--header-h: 68px;
 	--max: 1440px;
 }
 
@@ -45,9 +57,46 @@ body {
 	color: var(--ink);
 	font-family: var(--font-body);
 	font-weight: 300;
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 1.8;
 	-webkit-font-smoothing: antialiased;
+	overflow-x: hidden;
+}
+
+/* Ambient colour behind everything, so the glass always has something to frost. */
+body::before,
+body::after {
+	content: '';
+	position: fixed;
+	z-index: -1;
+	border-radius: 50%;
+	pointer-events: none;
+}
+body::before {
+	top: -10vh;
+	right: -12vw;
+	width: 60vw;
+	height: 60vw;
+	background: radial-gradient(circle, rgba(214, 174, 108, 0.45), transparent 65%);
+	animation: drift-a 24s ease-in-out infinite;
+}
+body::after {
+	bottom: -20vh;
+	left: -15vw;
+	width: 65vw;
+	height: 65vw;
+	background: radial-gradient(circle, rgba(140, 79, 46, 0.2), transparent 65%);
+	animation: drift-b 30s ease-in-out infinite;
+}
+@keyframes drift-a {
+	50% {
+		transform: translate(-12vw, 14vh) scale(1.12);
+	}
+}
+@keyframes drift-b {
+	50% {
+		transform: translate(14vw, -10vh) scale(0.9);
+	}
 }
 
 img,
@@ -73,8 +122,8 @@ h1,
 h2,
 h3 {
 	font-family: var(--font-display);
-	font-weight: 400;
-	line-height: 1.5;
+	font-weight: 200;
+	line-height: 1.3;
 	margin: 0;
 }
 
@@ -84,47 +133,155 @@ h3 {
 	padding: 0 var(--gutter);
 }
 
-/* Small, spaced labels used for nav, section titles and buttons */
+/* ---------- materials ---------- */
+
+.glass {
+	background: rgba(255, 251, 244, 0.55);
+	-webkit-backdrop-filter: blur(22px) saturate(160%);
+	backdrop-filter: blur(22px) saturate(160%);
+	border: 1px solid rgba(255, 255, 255, 0.72);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.85),
+		0 24px 60px -30px rgba(70, 45, 20, 0.38);
+}
+.glass-dark {
+	background: rgba(40, 24, 14, 0.4);
+	-webkit-backdrop-filter: blur(18px) saturate(140%);
+	backdrop-filter: blur(18px) saturate(140%);
+	border: 1px solid rgba(255, 235, 205, 0.22);
+	color: #fff7ea;
+}
+/* Without backdrop-filter (older Android browsers) glass gets more opaque. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.glass {
+		background: rgba(255, 251, 244, 0.9);
+	}
+	.glass-dark {
+		background: rgba(40, 24, 14, 0.75);
+	}
+}
+.leather {
+	color: var(--leather-ink);
+	background:
+		radial-gradient(circle at 30% 40%, rgba(255, 235, 210, 0.07) 0 1px, transparent 1.6px) 0 0 / 6px 6px,
+		radial-gradient(circle at 70% 70%, rgba(0, 0, 0, 0.16) 0 1px, transparent 1.8px) 0 0 / 5px 5px,
+		radial-gradient(120% 90% at 85% 0%, #9a5732 0%, var(--leather) 45%, #43230f 100%);
+	box-shadow:
+		inset 0 2px 0 rgba(255, 220, 180, 0.12),
+		inset 0 -24px 60px rgba(0, 0, 0, 0.25),
+		0 20px 50px -26px rgba(60, 30, 10, 0.6);
+}
+.stitch {
+	position: absolute;
+	inset: 7px;
+	border: 1.5px dashed var(--stitch);
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+/* ---------- type helpers ---------- */
+
 .label {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
 	letter-spacing: 0.04em;
 	color: var(--ink-2);
 }
+.eyebrow {
+	font-family: var(--font-latin);
+	font-style: italic;
+	font-size: 17px;
+	letter-spacing: 0.2em;
+	color: #8c4f2e;
+	direction: ltr;
+	margin: 0;
+}
+
+/* ---------- controls ---------- */
 
 .btn {
+	position: relative;
+	overflow: hidden;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	min-height: 48px;
+	gap: 10px;
+	min-height: 52px;
 	padding: 0 28px;
 	border: 1px solid var(--ink);
+	border-radius: 999px;
 	background: var(--ink);
-	color: var(--paper);
-	font-size: 14px;
+	color: #f7efe1;
+	font-size: 15px;
 	font-weight: 400;
 	cursor: pointer;
-	transition: background 0.2s, color 0.2s;
+	transition:
+		transform 0.3s var(--ease),
+		box-shadow 0.3s,
+		background 0.2s,
+		color 0.2s;
+}
+.btn:not(.ghost)::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 30%, rgba(255, 236, 190, 0.32) 50%, transparent 70%);
+	transform: translateX(120%);
+	animation: shine 4.5s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes shine {
+	0%,
+	60% {
+		transform: translateX(120%);
+	}
+	100% {
+		transform: translateX(-120%);
+	}
 }
 .btn:hover:not(:disabled) {
-	background: transparent;
-	color: var(--ink);
+	transform: translateY(-2px);
+	box-shadow: 0 14px 30px -12px rgba(26, 22, 18, 0.55);
 }
 .btn:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
 }
-.btn.ghost {
-	background: transparent;
-	color: var(--ink);
+.btn:disabled::after {
+	display: none;
 }
-.btn.ghost:hover:not(:disabled) {
-	background: var(--ink);
-	color: var(--paper);
+.btn.ghost {
+	background: rgba(255, 251, 244, 0.55);
+	-webkit-backdrop-filter: blur(18px);
+	backdrop-filter: blur(18px);
+	border-color: rgba(255, 255, 255, 0.72);
+	color: var(--ink);
 }
 .btn.block {
 	width: 100%;
+}
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 20px;
+	border-radius: 999px;
+	font-size: 14px;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background 0.25s,
+		color 0.25s,
+		transform 0.3s var(--ease);
+}
+.pill:hover {
+	transform: translateY(-2px);
+}
+.pill.active {
+	background: var(--ink);
+	color: #f7efe1;
+	border-color: var(--ink);
 }
 
 .link {
@@ -145,13 +302,15 @@ h3 {
 .field select,
 .field textarea {
 	width: 100%;
-	min-height: 46px;
-	padding: 10px 14px;
+	min-height: 48px;
+	padding: 10px 16px;
 	border: 1px solid var(--line);
-	background: #fbf9f5;
-	border-radius: 0;
+	background: rgba(255, 252, 246, 0.75);
+	border-radius: 14px;
 	outline: none;
-	transition: border-color 0.2s;
+	transition:
+		border-color 0.2s,
+		box-shadow 0.2s;
 }
 .field textarea {
 	min-height: 110px;
@@ -162,6 +321,7 @@ h3 {
 .field select:focus,
 .field textarea:focus {
 	border-color: var(--ink);
+	box-shadow: 0 0 0 4px rgba(185, 141, 79, 0.18);
 }
 
 .error {
@@ -174,8 +334,8 @@ h3 {
 }
 
 :focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
+	outline: 2px solid var(--leather);
+	outline-offset: 3px;
 }
 
 /* Latin numbers inside Persian text (prices typed by admins etc.) */
@@ -184,9 +344,72 @@ h3 {
 	unicode-bidi: isolate;
 }
 
+/* ---------- motion ---------- */
+
+/* use:reveal sets data-reveal; .in is added when the element scrolls into view */
+[data-reveal] {
+	opacity: 0;
+	transition:
+		opacity 1s var(--ease),
+		transform 1.1s var(--ease),
+		filter 1.2s var(--ease);
+	transition-delay: var(--delay, 0s);
+}
+[data-reveal='r'] {
+	transform: translateX(90px);
+}
+[data-reveal='l'] {
+	transform: translateX(-90px);
+}
+[data-reveal='t'] {
+	transform: translateY(-70px);
+}
+[data-reveal='b'] {
+	transform: translateY(70px);
+}
+[data-reveal='blur'] {
+	filter: blur(18px);
+	transform: scale(0.94);
+}
+[data-reveal].in {
+	opacity: 1;
+	transform: none;
+	filter: none;
+}
+
+.sway {
+	transform-origin: 50% 100%;
+	animation: sway 5s ease-in-out infinite;
+}
+@keyframes sway {
+	0%,
+	100% {
+		transform: rotate(-5deg);
+	}
+	50% {
+		transform: rotate(6deg);
+	}
+}
+
+.float {
+	animation: float 6s ease-in-out infinite;
+}
+@keyframes float {
+	50% {
+		transform: translateY(-10px);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	* {
+	*,
+	*::before,
+	*::after {
 		transition: none !important;
 		animation: none !important;
+	}
+	[data-reveal] {
+		opacity: 1;
+		transform: none;
+		filter: none;
 	}
 }

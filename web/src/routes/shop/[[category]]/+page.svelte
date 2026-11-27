@@ -4,6 +4,8 @@
 	import { catalog } from '$lib/state.svelte';
 	import { faNum } from '$lib/format';
 	import ProductCard from '$lib/components/ProductCard.svelte';
+	import Wheat from '$lib/components/Wheat.svelte';
+	import { reveal, cardFrom } from '$lib/reveal';
 
 	const PAGE = 24;
 	let items = $state<Product[]>([]);
@@ -47,16 +49,18 @@
 <svelte:head><title>{category?.name ?? 'همه محصولات'} — بوتیک ترانه</title></svelte:head>
 
 <div class="container">
-	<header class="head">
+	<header class="head" use:reveal={'blur'}>
+		<div class="stalks" aria-hidden="true"><Wheat height={52} tilt={-10} sway={4.2} /><Wheat height={64} sway={5} /><Wheat height={52} tilt={10} sway={6.5} /></div>
+		<p class="eyebrow">Boutique Taraneh</p>
 		<h1>{category?.name ?? 'همه محصولات'}</h1>
-		{#if !loading || items.length}<p class="muted">{faNum(total)} محصول</p>{/if}
+		{#if !loading || items.length}<p class="muted count">{faNum(total)} محصول</p>{/if}
 	</header>
 
-	<div class="tools">
+	<div class="tools glass">
 		<nav class="chips" aria-label="دسته‌بندی‌ها">
-			<a href="/shop" class:active={!slug}>همه</a>
+			<a href="/shop" class="pill" class:active={!slug}>همه</a>
 			{#each catalog.categories as c (c.id)}
-				<a href="/shop/{c.slug}" class:active={c.slug === slug}>{c.name}</a>
+				<a href="/shop/{c.slug}" class="pill" class:active={c.slug === slug}>{c.name}</a>
 			{/each}
 		</nav>
 		<div class="filters">
@@ -75,7 +79,9 @@
 
 	<div class="grid">
 		{#each items as p, i (p.id)}
-			<ProductCard product={p} eager={i < 4} />
+			<div use:reveal={{ from: cardFrom(i), delay: (i % 4) * 0.1 }}>
+				<ProductCard product={p} eager={i < 4} />
+			</div>
 		{/each}
 	</div>
 
@@ -96,52 +102,53 @@
 	.head {
 		padding: 56px 0 8px;
 		text-align: center;
+		display: grid;
+		justify-items: center;
+	}
+	.stalks {
+		display: flex;
+		align-items: flex-end;
+		margin-bottom: 8px;
 	}
 	h1 {
-		font-size: clamp(30px, 4vw, 44px);
+		font-size: clamp(38px, 5vw, 60px);
 	}
-	.head p {
-		margin: 4px 0 0;
-		font-size: 13px;
+	.count {
+		margin: 0;
+		font-size: 14px;
 	}
 	.tools {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 16px;
+		gap: 12px;
 		flex-wrap: wrap;
-		padding: 28px 0;
-		border-bottom: 1px solid var(--line);
-		margin-bottom: 36px;
+		padding: 10px;
+		border-radius: var(--r-md);
+		margin: 32px 0 40px;
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 22px;
-		font-size: 14px;
+		gap: 4px;
 	}
-	.chips a {
-		color: var(--ink-2);
-		border-bottom: 1px solid transparent;
-	}
-	.chips a.active,
-	.chips a:hover {
-		color: var(--ink);
-		border-bottom-color: var(--ink);
+	.chips .pill:not(.active):hover {
+		background: rgba(255, 255, 255, 0.6);
 	}
 	.filters {
 		display: flex;
-		gap: 10px;
+		gap: 8px;
 	}
 	.filters .input {
-		min-height: 40px;
-		padding: 6px 12px;
+		min-height: 44px;
+		padding: 6px 16px;
 		width: auto;
+		border-radius: 999px;
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 44px 20px;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 44px 24px;
 	}
 	.empty {
 		text-align: center;
@@ -154,16 +161,23 @@
 	}
 	@media (max-width: 1000px) {
 		.grid {
-			grid-template-columns: repeat(2, 1fr);
-			gap: 32px 12px;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 28px 12px;
 		}
 	}
 	@media (max-width: 600px) {
+		.chips {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			width: 100%;
+		}
 		.filters {
 			width: 100%;
 		}
 		.filters input {
 			flex: 1;
+			min-width: 0;
 		}
 	}
 </style>

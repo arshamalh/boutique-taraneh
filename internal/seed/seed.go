@@ -1,7 +1,12 @@
-// Package seed loads the starter catalogue in seed/ (products.json plus the
-// photos and reel the shop supplied). Products come in active with no price
-// ("coming soon") and no stock, so nothing can be ordered until the price and
-// stock are set in the admin. Re-running skips products already there.
+// Package seed loads the starter catalogue: seed/products.json (in git and
+// in the image) plus the photos and reel it names. The media files are kept
+// out of git; `boutique seed-upload` puts them in the bucket under seed/,
+// and `boutique seed` copies them from there (or reads seed/media/ directly
+// when the files are on this machine, as in local development).
+//
+// Products come in active with no price ("coming soon") and no stock, so
+// nothing can be ordered until the price and stock are set in the admin.
+// Re-running skips products already there.
 package seed
 
 import (
@@ -12,8 +17,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/arshamalh/boutique-taraneh/internal/media"
+	"github.com/arshamalh/boutique-taraneh/internal/objstore"
 	"github.com/arshamalh/boutique-taraneh/internal/store"
 )
 
@@ -28,14 +35,60 @@ type item struct {
 	Media       []string `json:"media"`
 }
 
-func Run(ctx context.Context, st *store.Store, dir, mediaDir string, log *slog.Logger) (created int, err error) {
+func load(dir string) ([]item, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "products.json"))
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var items []item
 	if err := json.Unmarshal(raw, &items); err != nil {
-		return 0, fmt.Errorf("products.json: %w", err)
+		return nil, fmt.Errorf("products.json: %w", err)
+	}
+	return items, nil
+}
+
+// SeedKey is where a seed file lives in the bucket.
+func SeedKey(name string) string { return "seed/" + strings.ToLower(name) }
+
+// Upload puts seed/media/* into the store under seed/, skipping files that
+// are already there with the same size.
+func Upload(ctx context.Context, objects objstore.Store, dir string, log *slog.Logger) (int, error) {
+	items, err := load(dir)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, it := range items {
+		for _, name := range it.Media {
+			_, ext, err := media.Kind(name)
+			if err != nil {
+				return n, fmt.Errorf("%s: %w", name, err)
+			}
+			path := filepath.Join(dir, "media", name)
+			st, err := os.Stat(path)
+			if err != nil {
+				return n, err
+			}
+			key := SeedKey(name)
+			if size, err := objects.Size(ctx, key); err == nil && size == st.Size() {
+				continue
+			} else if err != nil && !errors.Is(err, objstore.ErrNotFound) {
+				return n, err
+			}
+			if err := objects.Put(ctx, key, path, media.ContentType(ext)); err != nil {
+				return n, err
+			}
+			log.Info("uploaded", "key", key, "bytes", st.Size())
+			n++
+		}
+	}
+	return n, nil
+}
+
+func Run(ctx context.Context, st *store.Store, objects objstore.Store, dir string, log *slog.Logger) (created int, err error) {
+	items, err := load(dir)
+	if err != nil {
+		return 0, err
 	}
 	cats, err := st.ListCategories(ctx)
 	if err != nil {
@@ -78,21 +131,26 @@ func Run(ctx context.Context, st *store.Store, dir, mediaDir string, log *slog.L
 		if err != nil {
 			return created, fmt.Errorf("%s: %w", it.Key, err)
 		}
-		for _, name := range it.Media {
+		for j, name := range it.Media {
 			kind, ext, err := media.Kind(name)
 			if err != nil {
 				return created, fmt.Errorf("%s: %w", name, err)
 			}
-			f, err := os.Open(filepath.Join(dir, "media", name))
+			key := fmt.Sprintf("products/%d/seed-%d%s", id, j, ext)
+			local := filepath.Join(dir, "media", name)
+			if _, statErr := os.Stat(local); statErr == nil {
+				err = objects.Put(ctx, key, local, media.ContentType(ext))
+			} else {
+				err = objects.Copy(ctx, SeedKey(name), key)
+				if errors.Is(err, objstore.ErrNotFound) {
+					err = fmt.Errorf("%s is neither in %s nor in the bucket; run `make seed-upload` first", name, filepath.Join(dir, "media"))
+				}
+			}
 			if err != nil {
+				st.DeleteProduct(ctx, id) //nolint:errcheck // leave no half-seeded product behind
 				return created, err
 			}
-			rel, err := media.Save(mediaDir, id, ext, f)
-			f.Close()
-			if err != nil {
-				return created, err
-			}
-			if _, err := st.AddMedia(ctx, id, kind, rel, it.Name); err != nil {
+			if _, err := st.AddMedia(ctx, id, kind, key, "", it.Name); err != nil {
 				return created, err
 			}
 		}

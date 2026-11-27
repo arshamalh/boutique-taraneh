@@ -4,3 +4,5 @@
 .env
 deploy.mk
 .DS_Store
+# Seed photos/videos live in the bucket (make seed-upload), not in git.
+/seed/media/

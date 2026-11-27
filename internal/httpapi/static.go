@@ -5,19 +5,21 @@ import (
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/arshamalh/boutique-taraneh/internal/objstore"
 )
 
-// mediaHandler serves uploaded files. File names are random and never
-// overwritten, so they can be cached forever.
-func mediaHandler(dir string) http.Handler {
-	fsrv := http.FileServer(http.Dir(dir))
+// mediaHandler serves photos and videos from the object store. Keys are
+// random and never overwritten, so responses can be cached forever.
+func mediaHandler(objects objstore.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "" || strings.HasSuffix(r.URL.Path, "/") {
-			http.NotFound(w, r) // no directory listings
+		key := r.URL.Path
+		if !objstore.ValidKey(key) {
+			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		fsrv.ServeHTTP(w, r)
+		objects.Serve(w, r, key)
 	})
 }
 

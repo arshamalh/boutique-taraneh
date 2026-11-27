@@ -13,19 +13,24 @@ import (
 	"time"
 
 	"github.com/arshamalh/boutique-taraneh/internal/config"
+	"github.com/arshamalh/boutique-taraneh/internal/media"
+	"github.com/arshamalh/boutique-taraneh/internal/objstore"
 	"github.com/arshamalh/boutique-taraneh/internal/store"
 )
 
 type Server struct {
 	store   *store.Store
+	objects objstore.Store
+	media   *media.Processor
 	cfg     config.Config
 	log     *slog.Logger
 	spa     fs.FS
 	limiter *rateLimiter
 }
 
-func New(st *store.Store, cfg config.Config, log *slog.Logger, spa fs.FS) *Server {
-	return &Server{store: st, cfg: cfg, log: log, spa: spa, limiter: newRateLimiter(10, 10*time.Minute)}
+func New(st *store.Store, objects objstore.Store, mp *media.Processor, cfg config.Config, log *slog.Logger, spa fs.FS) *Server {
+	return &Server{store: st, objects: objects, media: mp, cfg: cfg, log: log, spa: spa,
+		limiter: newRateLimiter(10, 10*time.Minute)}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -75,7 +80,7 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, http.StatusNotFound, "مسیر پیدا نشد")
 	})
 
-	mux.Handle("GET /media/", http.StripPrefix("/media/", mediaHandler(s.cfg.MediaDir)))
+	mux.Handle("GET /media/", http.StripPrefix("/media/", mediaHandler(s.objects)))
 	mux.Handle("/", spaHandler(s.spa))
 
 	return s.recoverer(s.logRequests(securityHeaders(mux)))

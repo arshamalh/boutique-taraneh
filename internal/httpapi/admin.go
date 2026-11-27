@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/arshamalh/boutique-taraneh/internal/media"
@@ -76,12 +77,19 @@ func (s *Server) adminDeleteProduct(w http.ResponseWriter, r *http.Request) {
 		s.storeError(w, r, err)
 		return
 	}
-	for _, p := range paths {
-		if err := media.Remove(s.cfg.MediaDir, p); err != nil {
-			s.log.Warn("could not remove media file", "path", p, "err", err)
+	s.removeObjects(r, paths)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) removeObjects(r *http.Request, keys []string) {
+	for _, k := range keys {
+		if k == "" {
+			continue
+		}
+		if err := s.objects.Delete(r.Context(), k); err != nil {
+			s.log.Warn("could not delete media object", "key", k, "err", err)
 		}
 	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // adminUploadMedia accepts one or more files in the "files" multipart field.
@@ -116,13 +124,13 @@ func (s *Server) adminUploadMedia(w http.ResponseWriter, r *http.Request) {
 			part.Close()
 			continue
 		}
-		kind, ext, err := media.Kind(part.FileName())
+		_, ext, err := media.Kind(part.FileName())
 		if err != nil {
 			part.Close()
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		rel, err := media.Save(s.cfg.MediaDir, id, ext, part)
+		tmp, err := media.SaveTemp(part, ext)
 		part.Close()
 		if err != nil {
 			var tooBig *http.MaxBytesError
@@ -133,9 +141,15 @@ func (s *Server) adminUploadMedia(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		m, err := s.store.AddMedia(r.Context(), id, kind, rel, "")
+		stored, err := s.media.Ingest(r.Context(), id, part.FileName(), tmp)
+		os.Remove(tmp)
 		if err != nil {
-			media.Remove(s.cfg.MediaDir, rel) //nolint:errcheck
+			s.serverError(w, r, err)
+			return
+		}
+		m, err := s.store.AddMedia(r.Context(), id, stored.Kind, stored.Key, stored.Poster, "")
+		if err != nil {
+			s.removeObjects(r, []string{stored.Key, stored.Poster})
 			s.serverError(w, r, err)
 			return
 		}
@@ -164,14 +178,12 @@ func (s *Server) adminUpdateMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) adminDeleteMedia(w http.ResponseWriter, r *http.Request) {
-	path, err := s.store.DeleteMedia(r.Context(), pathID(r))
+	keys, err := s.store.DeleteMedia(r.Context(), pathID(r))
 	if err != nil {
 		s.storeError(w, r, err)
 		return
 	}
-	if err := media.Remove(s.cfg.MediaDir, path); err != nil {
-		s.log.Warn("could not remove media file", "path", path, "err", err)
-	}
+	s.removeObjects(r, keys)
 	w.WriteHeader(http.StatusNoContent)
 }
 

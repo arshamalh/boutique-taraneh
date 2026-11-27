@@ -5,6 +5,7 @@
 //	boutique create-admin -phone 09… -password …   create or promote an admin
 //	boutique import-instagram -dir ./export [-dry-run]
 //	boutique seed [-dir ./seed]       load the starter products and photos
+//	boutique seed-upload [-dir ./seed] put seed/media/* in the bucket (run from your machine)
 package main
 
 import (
@@ -24,6 +25,8 @@ import (
 	"github.com/arshamalh/boutique-taraneh/internal/db"
 	"github.com/arshamalh/boutique-taraneh/internal/httpapi"
 	"github.com/arshamalh/boutique-taraneh/internal/igimport"
+	"github.com/arshamalh/boutique-taraneh/internal/media"
+	"github.com/arshamalh/boutique-taraneh/internal/objstore"
 	"github.com/arshamalh/boutique-taraneh/internal/seed"
 	"github.com/arshamalh/boutique-taraneh/internal/store"
 	"github.com/arshamalh/boutique-taraneh/web"
@@ -52,8 +55,10 @@ func main() {
 		err = importInstagram(ctx, log, args)
 	case "seed":
 		err = runSeed(ctx, log, args)
+	case "seed-upload":
+		err = seedUpload(ctx, log, args)
 	default:
-		err = fmt.Errorf("unknown command %q (serve | migrate | create-admin | import-instagram | seed)", cmd)
+		err = fmt.Errorf("unknown command %q (serve | migrate | create-admin | import-instagram | seed | seed-upload)", cmd)
 	}
 	if err != nil {
 		log.Error("fatal", "err", err)
@@ -74,9 +79,19 @@ func withStore(ctx context.Context, fn func(*store.Store) error) error {
 	return fn(store.New(conn))
 }
 
+func openObjects(log *slog.Logger) (objstore.Store, error) {
+	oc := objstore.FromEnv(config.Load().MediaDir)
+	objects, err := objstore.Open(oc)
+	if err == nil {
+		log.Info("media storage", "where", oc.Describe())
+	}
+	return objects, err
+}
+
 func serve(ctx context.Context, log *slog.Logger) error {
 	cfg := config.Load()
-	if err := os.MkdirAll(cfg.MediaDir, 0o755); err != nil {
+	objects, err := openObjects(log)
+	if err != nil {
 		return err
 	}
 	spa, err := web.Files()
@@ -84,7 +99,7 @@ func serve(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	return withStore(ctx, func(st *store.Store) error {
-		api := httpapi.New(st, cfg, log, spa)
+		api := httpapi.New(st, objects, media.NewProcessor(objects, log), cfg, log, spa)
 		srv := &http.Server{
 			Addr:              cfg.Addr,
 			Handler:           api.Handler(),
@@ -161,9 +176,12 @@ func importInstagram(ctx context.Context, log *slog.Logger, args []string) error
 	if *dir == "" {
 		return errors.New("-dir is required")
 	}
-	cfg := config.Load()
+	objects, err := openObjects(log)
+	if err != nil {
+		return err
+	}
 	return withStore(ctx, func(st *store.Store) error {
-		res, err := igimport.Run(ctx, st, igimport.Options{ExportDir: *dir, MediaDir: cfg.MediaDir, DryRun: *dry}, log)
+		res, err := igimport.Run(ctx, st, igimport.Options{ExportDir: *dir, Media: media.NewProcessor(objects, log), DryRun: *dry}, log)
 		fmt.Printf("posts found: %d, imported: %d, already there: %d, files copied: %d\n",
 			res.Posts, res.Created, res.Skipped, res.Files)
 		return err
@@ -174,10 +192,26 @@ func runSeed(ctx context.Context, log *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("seed", flag.ExitOnError)
 	dir := fs.String("dir", "./seed", "folder with products.json and media/")
 	fs.Parse(args) //nolint:errcheck
-	cfg := config.Load()
+	objects, err := openObjects(log)
+	if err != nil {
+		return err
+	}
 	return withStore(ctx, func(st *store.Store) error {
-		n, err := seed.Run(ctx, st, *dir, cfg.MediaDir, log)
+		n, err := seed.Run(ctx, st, objects, *dir, log)
 		fmt.Printf("seeded %d new products\n", n)
 		return err
 	})
+}
+
+func seedUpload(ctx context.Context, log *slog.Logger, args []string) error {
+	fs := flag.NewFlagSet("seed-upload", flag.ExitOnError)
+	dir := fs.String("dir", "./seed", "folder with products.json and media/")
+	fs.Parse(args) //nolint:errcheck
+	objects, err := openObjects(log)
+	if err != nil {
+		return err
+	}
+	n, err := seed.Upload(ctx, objects, *dir, log)
+	fmt.Printf("uploaded %d files (others were already there)\n", n)
+	return err
 }

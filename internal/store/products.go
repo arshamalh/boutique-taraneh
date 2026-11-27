@@ -168,7 +168,7 @@ func (s *Store) attach(ctx context.Context, ps []*Product) error {
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, product_id, kind, path, alt, sort_order FROM media
+		SELECT id, product_id, kind, path, poster_path, alt, sort_order FROM media
 		WHERE product_id = ANY($1) ORDER BY product_id, sort_order, id`, pq.Array(ids))
 	if err != nil {
 		return err
@@ -176,11 +176,11 @@ func (s *Store) attach(ctx context.Context, ps []*Product) error {
 	for rows.Next() {
 		var m Media
 		var pid int64
-		if err := rows.Scan(&m.ID, &pid, &m.Kind, &m.Path, &m.Alt, &m.SortOrder); err != nil {
+		if err := rows.Scan(&m.ID, &pid, &m.Kind, &m.Path, &m.Poster, &m.Alt, &m.SortOrder); err != nil {
 			rows.Close()
 			return err
 		}
-		m.URL = mediaURL(m.Path)
+		m.URL, m.PosterURL = mediaURL(m.Path), mediaURL(m.Poster)
 		byID[pid].Media = append(byID[pid].Media, m)
 	}
 	rows.Close()
@@ -375,21 +375,24 @@ func syncVariants(ctx context.Context, tx *sql.Tx, productID int64, vs []Variant
 	return err
 }
 
-// DeleteProduct removes the product and returns its media paths so the
-// caller can delete the files.
+// DeleteProduct removes the product and returns its media object keys so
+// the caller can delete the objects.
 func (s *Store) DeleteProduct(ctx context.Context, id int64) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `DELETE FROM media WHERE product_id=$1 RETURNING path`, id)
+	rows, err := s.db.QueryContext(ctx, `DELETE FROM media WHERE product_id=$1 RETURNING path, poster_path`, id)
 	if err != nil {
 		return nil, err
 	}
 	var paths []string
 	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
+		var p, poster string
+		if err := rows.Scan(&p, &poster); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		paths = append(paths, p)
+		if poster != "" {
+			paths = append(paths, poster)
+		}
 	}
 	rows.Close()
 	res, err := s.db.ExecContext(ctx, `DELETE FROM products WHERE id=$1`, id)
@@ -404,12 +407,12 @@ func (s *Store) DeleteProduct(ctx context.Context, id int64) ([]string, error) {
 
 // ---- media -------------------------------------------------------------------
 
-func (s *Store) AddMedia(ctx context.Context, productID int64, kind, path, alt string) (Media, error) {
-	m := Media{Kind: kind, Path: path, URL: mediaURL(path), Alt: alt}
+func (s *Store) AddMedia(ctx context.Context, productID int64, kind, path, poster, alt string) (Media, error) {
+	m := Media{Kind: kind, Path: path, URL: mediaURL(path), Poster: poster, PosterURL: mediaURL(poster), Alt: alt}
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO media (product_id, kind, path, alt, sort_order)
-		VALUES ($1,$2,$3,$4, COALESCE((SELECT max(sort_order)+1 FROM media WHERE product_id=$1), 0))
-		RETURNING id, sort_order`, productID, kind, path, alt).Scan(&m.ID, &m.SortOrder)
+		INSERT INTO media (product_id, kind, path, poster_path, alt, sort_order)
+		VALUES ($1,$2,$3,$4,$5, COALESCE((SELECT max(sort_order)+1 FROM media WHERE product_id=$1), 0))
+		RETURNING id, sort_order`, productID, kind, path, poster, alt).Scan(&m.ID, &m.SortOrder)
 	return m, err
 }
 
@@ -424,13 +427,20 @@ func (s *Store) UpdateMedia(ctx context.Context, id int64, alt string, sortOrder
 	return nil
 }
 
-func (s *Store) DeleteMedia(ctx context.Context, id int64) (string, error) {
-	var path string
-	err := s.db.QueryRowContext(ctx, `DELETE FROM media WHERE id=$1 RETURNING path`, id).Scan(&path)
+// DeleteMedia removes the row and returns the object keys to delete.
+func (s *Store) DeleteMedia(ctx context.Context, id int64) ([]string, error) {
+	var path, poster string
+	err := s.db.QueryRowContext(ctx, `DELETE FROM media WHERE id=$1 RETURNING path, poster_path`, id).Scan(&path, &poster)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
+		return nil, ErrNotFound
 	}
-	return path, err
+	if err != nil {
+		return nil, err
+	}
+	if poster != "" {
+		return []string{path, poster}, nil
+	}
+	return []string{path}, nil
 }
 
 func (s *Store) ProductIDBySourceRef(ctx context.Context, ref string) (int64, error) {

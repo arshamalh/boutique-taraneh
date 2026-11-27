@@ -48,6 +48,8 @@ type Media struct {
 	Kind      string `json:"kind"` // image | video
 	Path      string `json:"-"`
 	URL       string `json:"url"`
+	Poster    string `json:"-"`
+	PosterURL string `json:"poster_url,omitempty"`
 	Alt       string `json:"alt"`
 	SortOrder int    `json:"sort_order"`
 }
@@ -111,4 +113,9 @@ func Slugify(s string) string {
 	return slug
 }
 
-func mediaURL(path string) string { return "/media/" + path }
+func mediaURL(path string) string {
+	if path == "" {
+		return ""
+	}
+	return "/media/" + path
+}

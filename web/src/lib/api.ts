@@ -1,7 +1,7 @@
 // Thin client for the Go API. Errors carry the server's Persian message.
 
 export type Category = { id: number; slug: string; name: string; sort_order: number };
-export type Media = { id: number; kind: 'image' | 'video'; url: string; alt: string; sort_order: number };
+export type Media = { id: number; kind: 'image' | 'video'; url: string; poster_url?: string; alt: string; sort_order: number };
 export type Variant = { id: number; size: string; color: string; stock: number };
 export type Product = {
 	id: number;

@@ -1,14 +1,16 @@
 <script lang="ts">
 	// A single wheat stalk, the shop's recurring prop, as a line ornament.
-	let { height = 80, tilt = 0 }: { height?: number; tilt?: number } = $props();
+	// sway: seconds per swing (0 = still); stalks with different values drift out of phase.
+	let { height = 80, tilt = 0, sway = 0 }: { height?: number; tilt?: number; sway?: number } = $props();
 	const grains = [16, 26, 36, 46, 56];
 </script>
 
 <svg
 	viewBox="0 0 24 100"
-	height={height}
+	{height}
 	width={height * 0.24}
-	style="transform: rotate({tilt}deg)"
+	class:sway={sway > 0}
+	style="rotate: {tilt}deg; animation-duration: {sway || 5}s"
 	aria-hidden="true"
 >
 	<g fill="none" stroke="var(--wheat)" stroke-width="1.1" stroke-linecap="round">

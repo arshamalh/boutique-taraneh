@@ -2,6 +2,7 @@
 package config
 
 import (
+	"net/url"
 	"os"
 	"strconv"
 )
@@ -17,7 +18,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Addr:          env("ADDR", ":8080"),
-		DatabaseURL:   env("DATABASE_URL", "postgres://boutique:boutique@localhost:5432/boutique?sslmode=disable"),
+		DatabaseURL:   databaseURL(),
 		MediaDir:      env("MEDIA_DIR", "./data/media"),
 		SecureCookies: envBool("SECURE_COOKIES", false),
 		MaxUploadMB:   int64(envInt("MAX_UPLOAD_MB", 300)),
@@ -43,4 +44,23 @@ func envInt(key string, def int) int {
 		return n
 	}
 	return def
+}
+
+// databaseURL prefers DATABASE_URL; otherwise it builds one from the DB_*
+// parts (as in the boutique-taraneh-db Secret), escaping the password.
+func databaseURL() string {
+	if v := os.Getenv("DATABASE_URL"); v != "" {
+		return v
+	}
+	if host := os.Getenv("DB_HOST"); host != "" {
+		u := url.URL{
+			Scheme:   "postgres",
+			User:     url.UserPassword(os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD")),
+			Host:     host + ":" + env("DB_PORT", "5432"),
+			Path:     "/" + os.Getenv("DB_NAME"),
+			RawQuery: "sslmode=disable",
+		}
+		return u.String()
+	}
+	return "postgres://boutique:boutique@localhost:5432/boutique?sslmode=disable"
 }

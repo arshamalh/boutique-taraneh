@@ -1,22 +1,9 @@
 # Boutique Taraneh on the boteland k3s cluster. Namespace, the deployer
 # account, the `boutique-taraneh-db` Secret (shared Postgres in btl-core) and
-# `zot-pull` come from `make provision` (boteland-deploy skill). CI applies
-# this file with __IMAGE_TAG__ replaced by the commit sha.
+# `zot-pull` come from `make provision` (boteland-deploy skill);
+# `boutique-taraneh-s3` (the Garage bucket and key) from `make garage-init`.
+# CI applies this file with __IMAGE_TAG__ replaced by the commit sha.
 
-# Product photos and reels. local-path-retain keeps the files even if the
-# claim is deleted.
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: media
-  namespace: boutique-taraneh
-spec:
-  storageClassName: local-path-retain
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: 10Gi
----
 apiVersion: v1
 kind: Service
 metadata:
@@ -35,10 +22,12 @@ metadata:
   namespace: boutique-taraneh
 spec:
   replicas: 1
-  # One node, one local-path volume: let the old pod go before the new one
-  # mounts it. A deploy is a few seconds of downtime.
+  # Stateless (media lives in Garage), so deploys roll without downtime.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: app
@@ -50,14 +39,6 @@ spec:
       enableServiceLinks: false
       imagePullSecrets:
         - name: zot-pull
-      # local-path volumes are created root-owned; hand them to the app user.
-      initContainers:
-        - name: chown-media
-          image: alpine:3.22
-          command: [sh, -c, "mkdir -p /data/media && chown -R 10001:10001 /data"]
-          volumeMounts:
-            - name: media
-              mountPath: /data
       containers:
         - name: app
           image: registry.boteland.com/boutique-taraneh/app:__IMAGE_TAG__
@@ -65,13 +46,21 @@ spec:
             # DATABASE_URL, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
             - secretRef:
                 name: boutique-taraneh-db
+            # S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
+            - secretRef:
+                name: boutique-taraneh-s3
           env:
+            - name: S3_ENDPOINT
+              value: http://garage:3900
+            - name: S3_REGION
+              value: garage
             - name: SECURE_COOKIES
               value: "true"
-            - name: MEDIA_DIR
-              value: /data/media
             - name: MAX_UPLOAD_MB
               value: "300"
+            # Uploads are buffered and converted under /tmp.
+            - name: TMPDIR
+              value: /tmp
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -88,16 +77,17 @@ spec:
           resources:
             requests:
               cpu: 25m
-              memory: 64Mi
+              memory: 96Mi
             limits:
-              memory: 384Mi
+              # ffmpeg encoding a 720p reel needs a few hundred MB.
+              memory: 1Gi
           volumeMounts:
-            - name: media
-              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
       volumes:
-        - name: media
-          persistentVolumeClaim:
-            claimName: media
+        - name: tmp
+          emptyDir:
+            sizeLimit: 3Gi
 ---
 # cert-manager issues the certificate; Traefik's websecure entrypoint already
 # allows 30-minute request bodies, enough for reel uploads on slow links.

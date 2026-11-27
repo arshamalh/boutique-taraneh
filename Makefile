@@ -1,6 +1,6 @@
 .PHONY: deps web run run-web dev-db seed admin test build \
-	provision k8s-validate k8s-apply deploy deploy-watch ps logs rollback \
-	seed-prod admin-prod ig-import ig-import-prod psql db-tunnel db-backup-now db-backup
+	provision garage-init garage-status k8s-validate k8s-apply deploy deploy-watch ps logs rollback \
+	seed-upload seed-prod admin-prod ig-import ig-import-prod psql db-tunnel db-backup-now db-backup
 
 APP := boutique-taraneh
 DB  := boutique_taraneh
@@ -8,9 +8,8 @@ DB  := boutique_taraneh
 # --- Local --------------------------------------------------------------------
 # `make run` = Postgres in Docker + built shop on http://localhost:8080.
 # `make run-web` in a second terminal gives a hot-reloading UI on :5173.
-
--include .env
-export
+# Locally, media goes to ./data/media (no S3_ENDPOINT); install ffmpeg
+# (`brew install ffmpeg`) to get the same video/photo conversion as production.
 
 export DATABASE_URL ?= postgres://boutique:boutique@localhost:5432/boutique?sslmode=disable
 export MEDIA_DIR    ?= ./data/media
@@ -37,7 +36,8 @@ run: go.sum dev-db web
 run-web: web/node_modules
 	cd web && npm run dev
 
-# Starter catalogue from seed/ (the shop's own photos and reel). Safe to re-run.
+# Starter catalogue from seed/ (products.json + the photos and reel in
+# seed/media/, which is git-ignored). Safe to re-run.
 seed: go.sum dev-db
 	go run ./cmd/boutique seed -dir ./seed
 
@@ -78,6 +78,16 @@ provision:
 	$(SKILL)/provision.sh $(APP)
 	$(SKILL)/github-secrets.sh $(APP)
 
+# One-time, after provision and before the first deploy: Garage's own Secret,
+# Garage itself, its layout, the `media` bucket and the app's key (Secret
+# boutique-taraneh-s3). Safe to re-run.
+garage-init:
+	deploy/garage-init.sh
+
+garage-status:
+	$(K) exec garage-0 -- /garage -c /etc/garage/garage.toml status
+	$(K) exec garage-0 -- /garage -c /etc/garage/garage.toml bucket info media
+
 # Checks the manifests against the real API server without changing anything.
 k8s-validate:
 	for f in deploy/k8s/*.yaml; do sed s/__IMAGE_TAG__/x/ $$f | kubectl apply --dry-run=server -f - || exit 1; done
@@ -85,7 +95,7 @@ k8s-validate:
 # Normal deploys run on every push to main; this applies a CI-built tag by hand.
 k8s-apply:
 	@test -n "$(TAG)" || (echo "Usage: make k8s-apply TAG=<commit sha>"; exit 1)
-	for f in app backup; do sed "s/__IMAGE_TAG__/$(TAG)/" deploy/k8s/$$f.yaml; echo ---; done | kubectl apply -f -
+	for f in garage app backup; do sed "s/__IMAGE_TAG__/$(TAG)/" deploy/k8s/$$f.yaml; echo ---; done | kubectl apply -f -
 	$(K) rollout status deploy/app --timeout=300s
 
 deploy:
@@ -104,6 +114,11 @@ rollback:
 	@test -n "$(TAG)" || (echo "Usage: make rollback TAG=<commit sha>"; exit 1)
 	$(K) set image deploy/app app=registry.boteland.com/$(APP)/app:$(TAG)
 
+# Puts seed/media/* into the bucket (under seed/) from this machine.
+seed-upload: go.sum
+	deploy/with-prod.sh go run ./cmd/boutique seed-upload -dir ./seed
+
+# Creates the seed products in production, copying their media inside the bucket.
 seed-prod:
 	$(K) exec deploy/app -- /app/boutique seed -dir /app/seed
 
@@ -113,14 +128,13 @@ admin-prod:
 	@read -s -p "Password (8+ chars): " pw; echo; \
 	$(K) exec deploy/app -- /app/boutique create-admin -phone '$(PHONE)' -name '$(NAME)' -password "$$pw"
 
-# Copies an unzipped Instagram export onto the media volume, imports every
-# post and reel as a draft product, then removes the copy.
-ig-import-prod:
+# Imports an unzipped Instagram export into production from this machine:
+# ffmpeg converts the reels here (needs ffmpeg installed), then uploads go
+# straight to Garage through a port-forward.
+ig-import-prod: go.sum
 	@test -n "$(DIR)" || (echo "Usage: make ig-import-prod DIR=<unzipped Instagram export>"; exit 1)
-	@pod=$$($(K) get pod -l app=app -o jsonpath='{.items[0].metadata.name}'); \
-	kubectl cp '$(DIR)' $(APP)/$$pod:/data/import && \
-	$(K) exec $$pod -- /app/boutique import-instagram -dir /data/import; \
-	$(K) exec $$pod -- rm -rf /data/import
+	@command -v ffmpeg >/dev/null || (echo "Install ffmpeg first (brew install ffmpeg)"; exit 1)
+	deploy/with-prod.sh go run ./cmd/boutique import-instagram -dir '$(DIR)'
 
 # The shop's database lives on boteland's shared server (btl-core).
 psql:

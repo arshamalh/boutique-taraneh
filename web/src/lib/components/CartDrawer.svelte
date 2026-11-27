@@ -17,10 +17,10 @@
 
 {#if cart.open}
 	<button class="scrim" aria-label="بستن سبد خرید" onclick={() => (cart.open = false)}></button>
-	<aside class="drawer" aria-label="سبد خرید">
+	<aside class="drawer glass" aria-label="سبد خرید">
 		<div class="head">
 			<h2>سبد خرید {#if cart.count}<span class="muted">({faNum(cart.count)})</span>{/if}</h2>
-			<button class="close" aria-label="بستن" onclick={() => (cart.open = false)}>✕</button>
+			<button class="close" aria-label="بستن" onclick={() => (cart.open = false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
 		</div>
 
 		{#if cart.lines.length === 0}
@@ -64,38 +64,53 @@
 	.scrim {
 		position: fixed;
 		inset: 0;
-		background: rgba(22, 20, 18, 0.35);
+		background: rgba(40, 24, 14, 0.25);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
 		border: 0;
 		z-index: 60;
 		animation: fade 0.25s;
 	}
 	.drawer {
 		position: fixed;
-		top: 0;
-		bottom: 0;
-		left: 0; /* RTL: opens from the left, away from the reading start */
-		width: min(420px, 100vw);
-		background: var(--paper);
+		top: 12px;
+		bottom: 12px;
+		left: 12px; /* RTL: opens from the left, away from the reading start */
+		width: min(440px, calc(100vw - 24px));
+		border-radius: 28px;
+		overflow: hidden;
+		background: rgba(250, 245, 236, 0.82);
 		z-index: 61;
 		display: flex;
 		flex-direction: column;
-		animation: slide 0.3s ease;
+		animation: slide 0.5s var(--ease);
 	}
 	.head {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		padding: 20px 24px;
-		border-bottom: 1px solid var(--line);
+		border-bottom: 1px solid rgba(26, 22, 18, 0.08);
 	}
 	h2 {
 		font-size: 20px;
 	}
 	.close {
-		background: none;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
 		border: 0;
-		font-size: 16px;
+		background: rgba(255, 255, 255, 0.6);
+		display: grid;
+		place-items: center;
 		cursor: pointer;
+	}
+	.close svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
 	}
 	.empty {
 		padding: 48px 24px;
@@ -115,11 +130,12 @@
 		grid-template-columns: 76px 1fr auto;
 		gap: 14px;
 		padding: 16px 0;
-		border-bottom: 1px solid var(--line);
+		border-bottom: 1px solid rgba(26, 22, 18, 0.08);
 	}
 	.thumb {
 		aspect-ratio: 4 / 5;
 		background: var(--paper-2);
+		border-radius: 14px;
 		overflow: hidden;
 	}
 	.thumb img {
@@ -138,12 +154,15 @@
 		align-items: center;
 		gap: 12px;
 		margin-top: 8px;
-		border: 1px solid var(--line);
+		border: 1px solid rgba(26, 22, 18, 0.15);
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.5);
 		width: max-content;
 	}
 	.qty button {
-		width: 30px;
-		height: 30px;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
 		background: none;
 		border: 0;
 		cursor: pointer;
@@ -165,7 +184,7 @@
 	}
 	.foot {
 		padding: 20px 24px 28px;
-		border-top: 1px solid var(--line);
+		border-top: 1px solid rgba(26, 22, 18, 0.08);
 		display: grid;
 		gap: 10px;
 	}
@@ -181,7 +200,8 @@
 	}
 	@keyframes slide {
 		from {
-			transform: translateX(-100%);
+			opacity: 0;
+			transform: translateX(-60px) scale(0.97);
 		}
 	}
 	@keyframes fade {

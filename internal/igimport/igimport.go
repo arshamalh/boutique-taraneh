@@ -26,7 +26,7 @@ import (
 
 type Options struct {
 	ExportDir string // unzipped export folder
-	MediaDir  string
+	Media     *media.Processor
 	DryRun    bool
 }
 
@@ -84,20 +84,14 @@ func Run(ctx context.Context, st *store.Store, opt Options, log *slog.Logger) (R
 			return res, fmt.Errorf("create %q: %w", name, err)
 		}
 		for _, f := range p.files {
-			kind, ext, err := media.Kind(f)
-			if err != nil {
+			if _, _, err := media.Kind(f); err != nil {
 				continue
 			}
-			src, err := os.Open(f)
+			stored, err := opt.Media.Ingest(ctx, id, filepath.Base(f), f)
 			if err != nil {
 				return res, err
 			}
-			rel, err := media.Save(opt.MediaDir, id, ext, src)
-			src.Close()
-			if err != nil {
-				return res, err
-			}
-			if _, err := st.AddMedia(ctx, id, kind, rel, name); err != nil {
+			if _, err := st.AddMedia(ctx, id, stored.Kind, stored.Key, stored.Poster, name); err != nil {
 				return res, err
 			}
 			res.Files++
