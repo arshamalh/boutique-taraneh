@@ -25,5 +25,8 @@
 <style>
 	main {
 		min-height: 60vh;
+		/* reveal animations start up to 90px off-screen; without this, phones
+		   widen the page to fit them. clip (not hidden) keeps position: sticky working. */
+		overflow-x: clip;
 	}
 </style>
