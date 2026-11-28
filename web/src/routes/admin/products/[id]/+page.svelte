@@ -170,7 +170,9 @@
 						</figure>
 					{/each}
 					<label class="upload">
-						<input type="file" accept="image/*,video/*" multiple onchange={upload} disabled={uploading} />
+						<!-- extensions, not image/* + video/*: with only wildcards Android opens the
+						     folderless Photo Picker instead of the full file chooser. Keep in sync with media.kinds. -->
+						<input type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.mp4,.mov,.webm,.m4v" multiple onchange={upload} disabled={uploading} />
 						<span>{uploading ? 'در حال آپلود…' : '+ افزودن عکس یا ویدیو'}</span>
 					</label>
 				</div>
